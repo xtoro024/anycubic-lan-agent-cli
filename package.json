@@ -1,0 +1,11 @@
+{
+  "name": "anycubic-lan-agent-cli",
+  "version": "0.1.0",
+  "description": "Let AI coding agents (Claude Code, Codex, ...) and scripts run an Anycubic 3D printer over LAN: status, upload, start, pause, stop. Tested on the Kobra X.",
+  "type": "module",
+  "main": "kobra.mjs",
+  "bin": { "kobra": "kobra.mjs" },
+  "keywords": ["cli", "anycubic", "kobra-x", "3d-printer", "lan-mode", "mqtt", "claude", "claude-code", "codex", "ai-agent", "orcaslicer", "home-assistant"],
+  "license": "AGPL-3.0-or-later",
+  "dependencies": { "mqtt": "^5" }
+}
