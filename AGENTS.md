@@ -1,6 +1,8 @@
 # Using the 3D printer (instructions for AI agents)
 
 You can operate an Anycubic printer over LAN with `node kobra.mjs <command>`.
+If the `anycubic` MCP server is connected, use its `printer_*` tools instead; the same rules apply
+(set `confirmed_by_human` only after the human said yes to that exact print or cancel).
 `KOBRA_HOST` must be set to the printer's IP.
 
 ## Rules

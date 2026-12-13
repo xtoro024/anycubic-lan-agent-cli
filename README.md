@@ -2,7 +2,7 @@
 
 **Give your AI coding agent a 3D printer.**
 
-`anycubic-lan-agent-cli` is a command-line tool that lets Claude Code, OpenAI Codex, or any other agent that can run shell commands
+`anycubic-lan-agent-cli` is a command-line tool and MCP server that lets Claude Code, OpenAI Codex, or any other agent that can run shell commands
 drive an **Anycubic 3D printer over its local LAN mode**. It can check the printer, slice a model,
 upload the G-code, start the print and watch it. There is no cloud and no Anycubic app in the loop.
 
@@ -23,6 +23,7 @@ the human did was turn on LAN mode and check that the bed was clear.
 | Upload and start a print | `start file.gcode --yes` |
 | Pause / resume / stop | `pause`, `resume`, `stop --yes` |
 | Light | `light on`, `light off`, `lightstate` |
+| All of the above as MCP tools for agents | `node mcp.mjs` (see below) |
 | Slice an STL headless with the official Kobra X profile | `slicer/slice.sh` (OrcaSlicer in Docker) |
 
 ## Why agents?
@@ -65,7 +66,51 @@ These environment variables are available:
 | `KOBRA_AMS` | Filament slot mapping (see above). Without it the external spool is used. |
 | `KOBRA_LEVEL=1` | Auto-leveling before the print (default off) |
 | `KOBRA_LIGHT` | Light type (3 on the Kobra X) |
-| `KOBRA_OUT` | File the raw MQTT reports are appended to (default `reports.jsonl`) |
+| `KOBRA_OUT` | Append the raw MQTT reports to this file (off by default; the file contains the upload URL with the printer token) |
+
+## Use it as an MCP server (Claude Code, Codex, Claude Desktop, ...)
+
+`mcp.mjs` exposes the same commands as typed MCP tools over stdio, so an agent can use the printer
+without shell access:
+
+| Tool | What it does |
+|---|---|
+| `printer_status` | State, temperatures, job progress, ACE slots (read-only) |
+| `printer_light_state` / `printer_light` | Read / switch the light |
+| `printer_upload` | Upload a `.gcode` file without starting it |
+| `printer_start_print` | Upload and start. Refuses unless `confirmed_by_human: true` |
+| `printer_pause` / `printer_resume` | Pause / resume the running print |
+| `printer_stop_print` | Cancel. Refuses unless `confirmed_by_human: true` |
+
+The confirmation flag is a seatbelt, not a lock: the tool descriptions tell the agent to set it only after
+you said yes. Keep your client's per-tool approval prompts on for `printer_start_print` and `printer_stop_print`.
+
+**Claude Code**
+
+```sh
+claude mcp add anycubic --scope user -e KOBRA_HOST=192.168.1.50 -- node /path/to/anycubic-lan-agent-cli/mcp.mjs
+```
+
+**Codex** (`~/.codex/config.toml`)
+
+```toml
+[mcp_servers.anycubic]
+command = "node"
+args = ["/path/to/anycubic-lan-agent-cli/mcp.mjs"]
+env = { KOBRA_HOST = "192.168.1.50" }
+tool_timeout_sec = 900   # uploads of large G-code files take a while
+```
+
+**Claude Desktop** (`claude_desktop_config.json`)
+
+```json
+{ "mcpServers": { "anycubic": { "command": "node",
+  "args": ["/path/to/anycubic-lan-agent-cli/mcp.mjs"], "env": { "KOBRA_HOST": "192.168.1.50" } } } }
+```
+
+Paths passed to `printer_upload` / `printer_start_print` are files on the machine running the server.
+Uploading a large file can take a minute or more over Wi-Fi; if your client gives up earlier, raise its
+MCP tool timeout (`MCP_TOOL_TIMEOUT` in Claude Code, `tool_timeout_sec` in Codex).
 
 ## Slicing on a headless Linux server
 
@@ -117,7 +162,6 @@ Kobra X specifics: the built-in ACE reports box id `-1`, and the light is type `
 
 ## Roadmap / ideas
 
-- **MCP server**, so agents get typed tools (`printer_status`, `print_file`, ...) instead of shell commands
 - **Home Assistant**: a service to upload and start a sliced file from HA. For status and controls today,
   see [anycubic_ha_local](https://github.com/chrisfore/anycubic_ha_local).
 - **More printers**: other Anycubic LAN-mode models. Other brands with local APIs (Bambu Lab via MQTT,
@@ -130,8 +174,8 @@ Contributions and test reports for other printers are welcome.
 
 - `start` and `stop` need `--yes`. Starting homes and heats the printer, so check that the bed is clear.
 - A person should watch the first layer of a print. See [`AGENTS.md`](AGENTS.md).
-- The client never prints the token, the MQTT password or the upload URL. Raw reports go to `reports.jsonl`,
-  which is git-ignored because it contains your device id.
+- The client never prints the token, the MQTT password or the upload URL. Raw reports are only written when
+  you set `KOBRA_OUT` (mode 600); keep that file private, it contains the upload URL with the printer token.
 
 ## License
 
